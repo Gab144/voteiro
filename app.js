@@ -32,7 +32,8 @@ const person = id => (S && S.people.find(p => p.id === id)) || { id, name: id, c
 const pTag = id => { const p = person(id); return '<span class="person"><span class="dot" style="background:' + esc(p.color) + '"></span>' + esc(p.name) + '</span>'; };
 const when = at => { if (!at) return 'sem data'; const d = new Date(at); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : (h < 18 ? 'Boa tarde' : 'Boa noite'); };
-const waMsg = (r, dev) => greet() + '! ' + (dev ? 'Devolvendo os votos ' : 'Pegando os votos ') + r.from + (r.from === r.to ? '' : ' a ' + r.to) + '.';
+const AVISO = '******************************************\n*ATENÇÃO*\nNão pegue número de voto nesta conversa. Utilize o voteiro online (link: https://gab144.github.io/voteiro/)\n******************************************';
+const waMsg = (r, dev) => greet() + '! ' + (dev ? 'Devolvendo os votos ' : 'Pegando os votos ') + r.from + (r.from === r.to ? '' : ' a ' + r.to) + '.\n\n' + AVISO;
 const qty = r => r.to - r.from + 1;
 const iso = v => !v ? null : (v.toDate ? v.toDate().toISOString() : String(v));
 const snapData = d => d.data({ serverTimestamps: 'estimate' });
