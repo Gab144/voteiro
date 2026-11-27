@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email != null
+        && exists(/databases/$(db)/documents/admins/$(request.auth.token.email));
+    }
+    function state() { return get(/databases/$(db)/documents/meta/state).data; }
+    function stateAfter() { return getAfter(/databases/$(db)/documents/meta/state).data; }
+    function blockPath(n) { return /databases/$(db)/documents/blocks/$(string(n)); }
+    function validPerson(pid) {
+      return pid is string
+        && exists(/databases/$(db)/documents/people/$(pid))
+        && get(/databases/$(db)/documents/people/$(pid)).data.active == true;
+    }
+
+    match /admins/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+      allow write: if false;
+    }
+    match /people/{pid} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /archive/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /voided/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    match /meta/state {
+      allow read: if signedIn();
+      allow create: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next'])
+            && request.resource.data.next == resource.data.next + resource.data.block
+            && !exists(blockPath(resource.data.next))
+            && existsAfter(blockPath(resource.data.next)))
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next'])
+            && request.resource.data.next == resource.data.next - resource.data.block
+            && exists(blockPath(request.resource.data.next))
+            && !existsAfter(blockPath(request.resource.data.next)));
+    }
+
+    match /blocks/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (signedIn()
+            && id == string(state().next)
+            && request.resource.data.keys().hasOnly(['from', 'to', 'pid', 'at', 'via'])
+            && request.resource.data.from == state().next
+            && request.resource.data.to == state().next + state().block - 1
+            && request.resource.data.via == 'novo'
+            && request.resource.data.at == request.time
+            && validPerson(request.resource.data.pid)
+            && stateAfter().next == request.resource.data.to + 1);
+      allow update: if isAdmin();
+      allow delete: if isAdmin()
+        || (signedIn()
+            && resource.data.via == 'novo'
+            && resource.data.to == state().next - 1
+            && stateAfter().next == resource.data.from
+            && resource.data.at + duration.value(15, 'm') > request.time);
+    }
+
+    match /returns/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (signedIn()
+            && id == string(request.resource.data.from)
+            && request.resource.data.keys().hasOnly(['from', 'to', 'pid', 'blockFrom', 'at', 'takenBy', 'takenAt'])
+            && request.resource.data.from is int
+            && request.resource.data.to is int
+            && request.resource.data.from <= request.resource.data.to
+            && get(blockPath(request.resource.data.blockFrom)).data.from <= request.resource.data.from
+            && get(blockPath(request.resource.data.blockFrom)).data.to >= request.resource.data.to
+            && get(blockPath(request.resource.data.blockFrom)).data.pid == request.resource.data.pid
+            && request.resource.data.at == request.time
+            && request.resource.data.takenBy == null
+            && request.resource.data.takenAt == null);
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['takenBy', 'takenAt'])
+            && ((resource.data.takenBy == null
+                 && validPerson(request.resource.data.takenBy)
+                 && request.resource.data.takenAt == request.time)
+                || (resource.data.takenBy != null
+                    && request.resource.data.takenBy == null
+                    && request.resource.data.takenAt == null)));
+      allow delete: if isAdmin();
+    }
+
+    match /log/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
