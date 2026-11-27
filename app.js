@@ -242,10 +242,8 @@ function historyRows() {
 }
 function viewHistorico() {
   const rows = historyRows().filter(r => !ui.filter || r.pid === ui.filter);
-  const t = Core.totals(S); let max = 1; Object.keys(t).forEach(k => { max = Math.max(max, t[k]); });
-  let h = '<div class="stack"><section class="card"><h2>Números em poder de cada um</h2><div class="bars">';
-  S.people.filter(p => t[p.id]).forEach(p => { h += '<div class="bar"><span>' + esc(p.name) + '</span><i style="width:' + Math.round(t[p.id] / max * 100) + '%;background:' + esc(p.color) + '"></i><span class="num">' + fmt(t[p.id]) + '</span></div>'; });
-  h += '</div></section><section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Histórico</h2><div class="row"><label for="filter" style="flex-direction:row;align-items:center;gap:8px">Pessoa<select id="filter"><option value="">Todas</option>';
+  let h = '<div class="stack">';
+  h += '<section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Histórico</h2><div class="row"><label for="filter" style="flex-direction:row;align-items:center;gap:8px">Pessoa<select id="filter"><option value="">Todas</option>';
   S.people.forEach(p => { h += '<option value="' + esc(p.id) + '"' + (ui.filter === p.id ? ' selected' : '') + '>' + esc(p.name) + (p.active ? '' : ' (saiu)') + '</option>'; });
   h += '</select></label><button class="btn small" id="btnCsv">Baixar para o Excel</button></div></div><div class="tablewrap"><table><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Faixa</th><th>Qtd.</th></tr></thead><tbody>';
   if (!rows.length) h += '<tr><td colspan="5" class="when">Nada registrado para este filtro.</td></tr>';
@@ -264,6 +262,12 @@ function viewTeamLogin() {
     + '<div><button class="btn" type="submit" ' + (ui.busy ? 'disabled' : '') + '>Entrar</button></div></form>' + note()
     + '<p class="hint"><button class="btn small quiet" id="toAdm">Sou da administração</button></p></section>';
 }
+function totalsCard() {
+  const t = Core.totals(S); let max = 1; Object.keys(t).forEach(k => { max = Math.max(max, t[k]); });
+  let h = '<section class="card"><h2>Números em poder de cada um</h2><div class="bars">';
+  S.people.filter(p => t[p.id]).forEach(p => { h += '<div class="bar"><span>' + esc(p.name) + '</span><i style="width:' + Math.round(t[p.id] / max * 100) + '%;background:' + esc(p.color) + '"></i><span class="num">' + fmt(t[p.id]) + '</span></div>'; });
+  return h + '</div><p class="hint">Visível só para a administração. Conta desde 11/09/2023.</p></section>';
+}
 function viewLogin(msg) {
   return '<section class="card" style="max-width:460px"><h2>Área restrita</h2><p class="hint" style="margin:0 0 12px">' + esc(msg || 'Só a administração altera a equipe e a sequência.') + '</p>'
     + '<form class="stack" id="admForm" style="gap:10px"><label for="admEmail">E-mail<input type="text" id="admEmail" style="font-family:var(--body);width:100%" autocomplete="username"></label>'
@@ -281,7 +285,7 @@ function viewAdmin() {
     + '<div class="row" style="margin-top:10px"><button class="btn small" id="admUndo" ' + (ui.busy ? 'disabled' : '') + '>Desfazer a última retirada</button></div>' + note() + '</section>';
   h += '<section class="card"><h2>Números inutilizados</h2><ul class="list">';
   S.voided.forEach(v => { h += '<li><span>' + range(v.from, v.to) + '</span><span class="when">' + esc(v.note) + '</span></li>'; });
-  return h + '</ul></section></div></div>';
+  return h + '</ul></section></div></div><div style="margin-top:18px">' + totalsCard() + '</div>';
 }
 function viewSetup() {
   if (!ui.adm) return '<section class="card"><h2>Banco vazio</h2><p class="hint" style="margin:0 0 12px">O login ' + esc(ui.user.email) + ' não tem permissão de administração.</p><button class="btn small quiet" id="admOut">Sair</button></section>';
